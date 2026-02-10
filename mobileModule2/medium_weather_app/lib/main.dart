@@ -1,24 +1,23 @@
 import 'package:flutter/material.dart';
-import 'package:geolocator/geolocator.dart';
-
+import 'services/weather_service.dart';
+import 'services/location_service.dart';
+import 'services/geocoding_service.dart';
 void main() {
   runApp(const MyApp());
 }
 
-/// Root widget of the application
 class MyApp extends StatelessWidget {
   const MyApp({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
+    return const MaterialApp(
       debugShowCheckedModeBanner: false,
-      home: const WeatherApp(),
+      home: WeatherApp(),
     );
   }
 }
 
-/// Main screen of the weather application
 class WeatherApp extends StatefulWidget {
   const WeatherApp({super.key});
 
@@ -29,34 +28,34 @@ class WeatherApp extends StatefulWidget {
 class _WeatherAppState extends State<WeatherApp>
     with SingleTickerProviderStateMixin {
 
-  /// Controller used to manage tab navigation
-  late TabController _tabController;
-
-  /// Text displayed inside all tabs
-  String displayedText = '';
-
-  /// Controller for the search TextField
-  final TextEditingController _textController = TextEditingController();
-
-  /// Main background color
-  final Color mainBlue = const Color(0xFF3296E3);
-
-  /// Darker color for top and bottom bars
-  final Color barBlue = const Color(0xFF2B7FCC);
-
-    /// Stores GPS coordinates or status message
-  String locationStatus = '';
-
-  /// Indicates if location permission is denied
+  int currentIndex = 0;
   bool locationDenied = false;
+  String displayedText = '';
+  String locationStatus = '';
+  List<dynamic> suggestions = [];
+  late TabController _tabController;
+  late TextEditingController _textController;
+  final WeatherService weatherService = WeatherService();
+  final LocationService locationService = LocationService();
+  final GeocodingService geocodingService = GeocodingService();
 
-
+  // Call only one time when the state is created
   @override
   void initState() {
     super.initState();
     _tabController = TabController(length: 3, vsync: this);
+    _textController = TextEditingController();
+
+    // For the swipe
+    _tabController.addListener(() {
+      setState(() {
+        currentIndex = _tabController.index;
+      });
+    });
   }
 
+  // When the widget is no longer on the screen
+  // To clean the controller and the parent class, to avoid memory leaks
   @override
   void dispose() {
     _tabController.dispose();
@@ -67,16 +66,11 @@ class _WeatherAppState extends State<WeatherApp>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: mainBlue,
-
-      /// Top application bar
+      backgroundColor: const Color(0xFF3296E3),
       appBar: AppBar(
-        backgroundColor: barBlue,
-        elevation: 8,
-        iconTheme: const IconThemeData(color: Colors.white),
-
-        /// Search input
-        title: TextField(
+        backgroundColor: const Color(0xFF2B7FCC),
+        centerTitle: false,
+        title: TextField (
           controller: _textController,
           style: const TextStyle(color: Colors.white),
           decoration: const InputDecoration(
@@ -90,140 +84,180 @@ class _WeatherAppState extends State<WeatherApp>
               locationDenied = false;
             });
           },
-          onChanged: (_) {
-            if (locationDenied) {
-              setState(() {
-                locationDenied = false;
-              });
-            }
+          onChanged: (value) {
+            fetchSuggestions(value);
           },
         ),
-
-        /// Geolocation button
         actions: [
           IconButton(
-            icon: const Icon(Icons.my_location, color: Colors.white),
+            icon: const Icon(
+              Icons.my_location,
+              color: Colors.white,
+            ),
             onPressed: () {
-              _textController.clear();
-              _getCurrentLocation();
+              setState(() {
+                _textController.clear();
+                _getCurrentLocation();
+              });
             },
           ),
         ],
       ),
-
-      /// Tab content (swipeable views)
-      body: TabBarView(
-        controller: _tabController,
+      body: Column(
         children: [
-          buildTabContent('Currently'),
-          buildTabContent('Today'),
-          buildTabContent('Weekly'),
+          if (suggestions.isNotEmpty)
+            Container(
+              color: const Color.fromARGB(255, 24, 71, 116),
+              height: 200,
+              child: ListView.builder(
+                itemCount: suggestions.length,
+                itemBuilder: (context, index) {
+                  final city = suggestions[index];
+
+                  return ListTile(
+                    title: Text(
+                      city['name'],
+                      style: const TextStyle(color: Colors.white),
+                      ),
+                    subtitle: Text(
+                      '${city['admin1'] ?? ''}, ${city['country']}',
+                      style: const TextStyle(color: Colors.white),
+                    ),
+                    onTap: () async {
+                      double lat = city['latitude'];
+                      double lon = city['longitude'];
+
+                      setState(() {
+                        suggestions = [];
+                        _textController.text = city['name'];
+                      });
+
+                      await fetchWeather(lat, lon);
+                    },
+                  );
+                },
+              ),
+            ),
+          Expanded(
+            child: TabBarView(
+              controller: _tabController,
+              children: [
+                buildTabContent('Currently'),
+                buildTabContent('Today'),
+                buildTabContent('Weekly'),
+              ],
+            ),
+          ),
         ],
       ),
-
-      /// Bottom navigation bar with tabs
-      bottomNavigationBar: BottomAppBar(
-        color: barBlue,
-        elevation: 12,
-        child: TabBar(
-          controller: _tabController,
-          indicatorColor: Colors.white,
-          labelColor: Colors.white,
-          unselectedLabelColor: Colors.white70,
-          tabs: const [
-            Tab(icon: Icon(Icons.cloud), text: 'Currently'),
-            Tab(icon: Icon(Icons.today), text: 'Today'),
-            Tab(icon: Icon(Icons.calendar_view_week), text: 'Weekly'),
+      bottomNavigationBar: NavigationBarTheme(
+        data: NavigationBarThemeData(
+          labelTextStyle: WidgetStateProperty.resolveWith<TextStyle>(
+            (states) {
+              return const TextStyle(color: Colors.white);
+            },
+          ),
+          iconTheme: WidgetStateProperty.resolveWith<IconThemeData>(
+            (states) {
+              return const IconThemeData(color: Colors.white);
+            },
+          ),
+        ),
+        child: NavigationBar(
+          backgroundColor: const Color(0xFF2B7FCC),
+          indicatorColor: const Color(0xFF1F5FA0),
+          selectedIndex: currentIndex,
+          onDestinationSelected: (int value) {
+            setState(() {
+              currentIndex = value;
+              _tabController.animateTo(value);
+            });
+          },
+          destinations: const [
+            NavigationDestination(
+              icon: Icon(Icons.cloud),
+              label: 'Currently',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.today),
+              label: 'Today',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.calendar_view_week),
+              label: 'Weekly',
+            ),
           ],
         ),
       ),
     );
   }
 
-  /// Check if the user authorize the goelocation
   Widget buildTabContent(String tabName) {
     return Center(
-      child: Column(
+      child: Row(
         mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          // Principal text
+        children: [ 
+        if (locationDenied)
+          const Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Text(
+                'Location access is disabled.\nPlease enable it or search for a city.',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: Colors.amber,
+                  fontSize: 26,
+                ),
+              ),
+            ],
+          )
+        else 
           Text(
-            displayedText.isEmpty
-                ? tabName
-                : '$tabName - $displayedText',
+            displayedText.isEmpty ? tabName : '$tabName - $displayedText',
+            textAlign: TextAlign.center,
             style: const TextStyle(
-              fontSize: 22,
-              fontWeight: FontWeight.w600,
+              fontSize: 26,
               color: Colors.white,
             ),
-            textAlign: TextAlign.center,
           ),
-
-          // Unique message if the GPS is denied
-          if (locationDenied)
-            const Padding(
-              padding: EdgeInsets.only(top: 20),
-              child: Text(
-                'Location access is disabled.\nPlease enable it or search for a city.',
-                style: TextStyle(
-                  color: Colors.red,
-                  fontSize: 14,
-                ),
-                textAlign: TextAlign.center,
-              ),
-            ),
         ],
       ),
     );
   }
 
   Future<void> _getCurrentLocation() async {
-    bool serviceEnabled;
-    LocationPermission permission;
-
-    /// Reset state
     setState(() {
       locationDenied = false;
-      displayedText = '';
-    });
-
-    /// Check if the GPS is enable
-    serviceEnabled = await Geolocator.isLocationServiceEnabled();
-    if (!serviceEnabled) {
-      setState(() {
-        locationDenied = true;
-      });
-      return;
-    }
-
-    /// Check the permission
-    permission = await Geolocator.checkPermission();
-
-    if (permission == LocationPermission.denied) {
-      permission = await Geolocator.requestPermission();
-    }
-
-    /// Permission denied
-    if (permission == LocationPermission.denied ||
-        permission == LocationPermission.deniedForever) {
-      setState(() {
-        locationDenied = true;
-      });
-      return;
-    }
-
-    /// Permission granted → retrieve position
-    setState(() {
       displayedText = 'Getting location...';
     });
 
-    Position position = await Geolocator.getCurrentPosition(
-      desiredAccuracy: LocationAccuracy.high,
-    );
+    final position = await locationService.getCurrentLocation();
+
+    if (position == null) {
+      setState(() {
+        locationDenied = true;
+      });
+      return;
+    }
+
+    await fetchWeather(position.latitude, position.longitude);
+  }
+
+
+  Future<void> fetchWeather(double lat, double lon) async {
+    final data = await weatherService.fetchWeather(lat, lon);
 
     setState(() {
       displayedText =
-          'Lat: ${position.latitude}, Lon: ${position.longitude}';
+          'Temp: ${data['current_weather']['temperature']}°C';
+    });
+  }
+
+  Future<void> fetchSuggestions(String query) async {
+    final results = await geocodingService.searchCity(query);
+
+    setState(() {
+      suggestions = results;
     });
   }
 }
