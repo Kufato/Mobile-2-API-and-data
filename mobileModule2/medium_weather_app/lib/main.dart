@@ -1,7 +1,12 @@
+import 'widgets/current_tab.dart';
+import 'widgets/today_tab.dart';
+import 'widgets/weekly_tab.dart';
 import 'package:flutter/material.dart';
 import 'services/weather_service.dart';
 import 'services/location_service.dart';
 import 'services/geocoding_service.dart';
+
+
 void main() {
   runApp(const MyApp());
 }
@@ -30,23 +35,27 @@ class _WeatherAppState extends State<WeatherApp>
 
   int currentIndex = 0;
   bool locationDenied = false;
-  String displayedText = '';
-  String locationStatus = '';
+
   List<dynamic> suggestions = [];
+
+  Map<String, dynamic>? weatherData;
+  String? selectedCity;
+  String? selectedRegion;
+  String? selectedCountry;
+
   late TabController _tabController;
   late TextEditingController _textController;
+
   final WeatherService weatherService = WeatherService();
   final LocationService locationService = LocationService();
   final GeocodingService geocodingService = GeocodingService();
 
-  // Call only one time when the state is created
   @override
   void initState() {
     super.initState();
     _tabController = TabController(length: 3, vsync: this);
     _textController = TextEditingController();
 
-    // For the swipe
     _tabController.addListener(() {
       setState(() {
         currentIndex = _tabController.index;
@@ -54,8 +63,6 @@ class _WeatherAppState extends State<WeatherApp>
     });
   }
 
-  // When the widget is no longer on the screen
-  // To clean the controller and the parent class, to avoid memory leaks
   @override
   void dispose() {
     _tabController.dispose();
@@ -69,8 +76,7 @@ class _WeatherAppState extends State<WeatherApp>
       backgroundColor: const Color(0xFF3296E3),
       appBar: AppBar(
         backgroundColor: const Color(0xFF2B7FCC),
-        centerTitle: false,
-        title: TextField (
+        title: TextField(
           controller: _textController,
           style: const TextStyle(color: Colors.white),
           decoration: const InputDecoration(
@@ -78,27 +84,16 @@ class _WeatherAppState extends State<WeatherApp>
             hintStyle: TextStyle(color: Colors.white70),
             border: InputBorder.none,
           ),
-          onSubmitted: (value) {
-            setState(() {
-              displayedText = value;
-              locationDenied = false;
-            });
-          },
           onChanged: (value) {
             fetchSuggestions(value);
           },
         ),
         actions: [
           IconButton(
-            icon: const Icon(
-              Icons.my_location,
-              color: Colors.white,
-            ),
+            icon: const Icon(Icons.my_location, color: Colors.white),
             onPressed: () {
-              setState(() {
-                _textController.clear();
-                _getCurrentLocation();
-              });
+              _textController.clear();
+              _getCurrentLocation();
             },
           ),
         ],
@@ -113,12 +108,11 @@ class _WeatherAppState extends State<WeatherApp>
                 itemCount: suggestions.length,
                 itemBuilder: (context, index) {
                   final city = suggestions[index];
-
                   return ListTile(
                     title: Text(
                       city['name'],
                       style: const TextStyle(color: Colors.white),
-                      ),
+                    ),
                     subtitle: Text(
                       '${city['admin1'] ?? ''}, ${city['country']}',
                       style: const TextStyle(color: Colors.white),
@@ -132,7 +126,7 @@ class _WeatherAppState extends State<WeatherApp>
                         _textController.text = city['name'];
                       });
 
-                      await fetchWeather(lat, lon);
+                      await fetchWeather(lat, lon, city: city['name'], region: city['admin1'], country: city['country']);
                     },
                   );
                 },
@@ -142,9 +136,21 @@ class _WeatherAppState extends State<WeatherApp>
             child: TabBarView(
               controller: _tabController,
               children: [
-                buildTabContent('Currently'),
-                buildTabContent('Today'),
-                buildTabContent('Weekly'),
+                CurrentTab(
+                  weatherData: weatherData,
+                  city: selectedCity,
+                  country: selectedCountry,
+                ),
+                TodayTab(
+                  weatherData: weatherData,
+                  city: selectedCity,
+                  country: selectedCountry,
+                ),
+                WeeklyTab(
+                  weatherData: weatherData,
+                  city: selectedCity,
+                  country: selectedCountry,
+                ),
               ],
             ),
           ),
@@ -163,9 +169,8 @@ class _WeatherAppState extends State<WeatherApp>
             },
           ),
         ),
-        child: NavigationBar(
+        child : NavigationBar(
           backgroundColor: const Color(0xFF2B7FCC),
-          indicatorColor: const Color(0xFF1F5FA0),
           selectedIndex: currentIndex,
           onDestinationSelected: (int value) {
             setState(() {
@@ -174,61 +179,19 @@ class _WeatherAppState extends State<WeatherApp>
             });
           },
           destinations: const [
-            NavigationDestination(
-              icon: Icon(Icons.cloud),
-              label: 'Currently',
-            ),
-            NavigationDestination(
-              icon: Icon(Icons.today),
-              label: 'Today',
-            ),
-            NavigationDestination(
-              icon: Icon(Icons.calendar_view_week),
-              label: 'Weekly',
-            ),
+            NavigationDestination(icon: Icon(Icons.cloud), label: 'Currently'),
+            NavigationDestination(icon: Icon(Icons.today), label: 'Today'),
+            NavigationDestination(icon: Icon(Icons.calendar_view_week), label: 'Weekly'),
           ],
-        ),
-      ),
-    );
-  }
-
-  Widget buildTabContent(String tabName) {
-    return Center(
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [ 
-        if (locationDenied)
-          const Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Text(
-                'Location access is disabled.\nPlease enable it or search for a city.',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  color: Colors.amber,
-                  fontSize: 26,
-                ),
-              ),
-            ],
-          )
-        else 
-          Text(
-            displayedText.isEmpty ? tabName : '$tabName - $displayedText',
-            textAlign: TextAlign.center,
-            style: const TextStyle(
-              fontSize: 26,
-              color: Colors.white,
-            ),
-          ),
-        ],
+        )
       ),
     );
   }
 
   Future<void> _getCurrentLocation() async {
+
     setState(() {
       locationDenied = false;
-      displayedText = 'Getting location...';
     });
 
     final position = await locationService.getCurrentLocation();
@@ -240,20 +203,29 @@ class _WeatherAppState extends State<WeatherApp>
       return;
     }
 
-    await fetchWeather(position.latitude, position.longitude);
+    // Passe la lat/lon string directement à fetchWeather
+    await fetchWeather(
+      position.latitude,
+      position.longitude,
+      city: 'Lat: ${position.latitude.toStringAsFixed(3)}, Lon: ${position.longitude.toStringAsFixed(3)}',
+      country: '',
+    );
   }
 
+  Future<void> fetchWeather(double lat, double lon, {String? city, String? region, String? country}) async {
 
-  Future<void> fetchWeather(double lat, double lon) async {
     final data = await weatherService.fetchWeather(lat, lon);
 
     setState(() {
-      displayedText =
-          'Temp: ${data['current_weather']['temperature']}°C';
+      weatherData = data;
+      selectedCity = city;
+      selectedRegion = region;
+      selectedCountry = country;
     });
   }
 
   Future<void> fetchSuggestions(String query) async {
+
     final results = await geocodingService.searchCity(query);
 
     setState(() {

@@ -6,7 +6,13 @@ class WeatherService {
   Future<Map<String, dynamic>> fetchWeather(double lat, double lon) async {
 
     final url =
-        'https://api.open-meteo.com/v1/forecast?latitude=$lat&longitude=$lon&current_weather=true';
+      'https://api.open-meteo.com/v1/forecast'
+      '?latitude=$lat'
+      '&longitude=$lon'
+      '&current_weather=true'
+      '&hourly=temperature_2m,weathercode,windspeed_10m'
+      '&daily=temperature_2m_max,temperature_2m_min,weathercode'
+      '&timezone=auto';
 
     final response = await http.get(Uri.parse(url));
 
