@@ -89,12 +89,24 @@ class _WeatherAppState extends State<WeatherApp>
           },
         ),
         actions: [
-          IconButton(
-            icon: const Icon(Icons.my_location, color: Colors.white),
-            onPressed: () {
-              _textController.clear();
-              _getCurrentLocation();
-            },
+          Container(
+            height: 40,
+            alignment: Alignment.center,
+            child: const VerticalDivider(
+              color: Colors.white,
+              thickness: 2,
+              width: 30,
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.only(right: 10),
+            child: IconButton(
+              icon: const Icon(Icons.my_location, color: Colors.white),
+              onPressed: () {
+                _textController.clear();
+                _getCurrentLocation();
+              },
+            ),
           ),
         ],
       ),
