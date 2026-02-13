@@ -3,7 +3,7 @@ import 'package:http/http.dart' as http;
 
 class WeatherService {
 
-  Future<Map<String, dynamic>> fetchWeather(double lat, double lon) async {
+  Future<Map<String, dynamic>?> fetchWeather(double lat, double lon) async {
 
     final url =
       'https://api.open-meteo.com/v1/forecast'
@@ -14,13 +14,24 @@ class WeatherService {
       '&daily=temperature_2m_max,temperature_2m_min,weathercode'
       '&timezone=auto';
 
-    final response = await http.get(Uri.parse(url));
+    // Test to failed the call API
+    // final url =
+    //   'https://api.open-meteo.com/WRONG_ENDPOINT'
+    //   '?latitude=$lat'
+    //   '&longitude=$lon';
 
-    if (response.statusCode == 200) {
-      return json.decode(response.body);
+    try {
+      final response = await http.get(Uri.parse(url));
+
+      if (response.statusCode == 200) {
+        return json.decode(response.body);
+      }
+      else {
+        return null;
+      }
     }
-    else {
-      throw Exception('Failed to load weather');
+    catch (e){
+      return null;
     }
   }
 }

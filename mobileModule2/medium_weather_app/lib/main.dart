@@ -35,6 +35,7 @@ class _WeatherAppState extends State<WeatherApp>
 
   int currentIndex = 0;
   bool locationDenied = false;
+  String? searchError;
 
   List<dynamic> suggestions = [];
 
@@ -87,8 +88,17 @@ class _WeatherAppState extends State<WeatherApp>
           onChanged: (value) {
             fetchSuggestions(value);
           },
+          onSubmitted: (value) {
+            searchCity(value);
+          },
         ),
         actions: [
+          IconButton(
+            icon: const Icon(Icons.search, color: Colors.white),
+            onPressed: () {
+              searchCity(_textController.text);
+            },
+          ),
           Container(
             height: 40,
             alignment: Alignment.center,
@@ -152,16 +162,19 @@ class _WeatherAppState extends State<WeatherApp>
                   weatherData: weatherData,
                   city: selectedCity,
                   country: selectedCountry,
+                  searchError: searchError,
                 ),
                 TodayTab(
                   weatherData: weatherData,
                   city: selectedCity,
                   country: selectedCountry,
+                  searchError: searchError,
                 ),
                 WeeklyTab(
                   weatherData: weatherData,
                   city: selectedCity,
                   country: selectedCountry,
+                  searchError: searchError,
                 ),
               ],
             ),
@@ -204,6 +217,8 @@ class _WeatherAppState extends State<WeatherApp>
 
     setState(() {
       locationDenied = false;
+      searchError = null;
+      suggestions = [];
     });
 
     final position = await locationService.getCurrentLocation();
@@ -215,7 +230,6 @@ class _WeatherAppState extends State<WeatherApp>
       return;
     }
 
-    // Passe la lat/lon string directement à fetchWeather
     await fetchWeather(
       position.latitude,
       position.longitude,
@@ -228,6 +242,14 @@ class _WeatherAppState extends State<WeatherApp>
 
     final data = await weatherService.fetchWeather(lat, lon);
 
+    if (data == null) {
+      setState(() {
+        searchError = "Failed to connect to weather service";
+        weatherData = null;
+      });
+      return;
+    }
+
     setState(() {
       weatherData = data;
       selectedCity = city;
@@ -238,10 +260,46 @@ class _WeatherAppState extends State<WeatherApp>
 
   Future<void> fetchSuggestions(String query) async {
 
+    if (query.isEmpty) {
+      setState(() {
+        suggestions = [];
+        searchError = null;
+      });
+      return;
+    }
+
     final results = await geocodingService.searchCity(query);
 
     setState(() {
-      suggestions = results;
+        searchError = null;
+        suggestions = results;
     });
+  }
+
+  Future<void> searchCity(String query) async {
+    if (query.trim().isEmpty) return;
+
+    final results = await geocodingService.searchCity(query);
+
+    if (results.isEmpty) {
+      setState(() {
+        searchError = "City not found";
+        suggestions = [];
+      });
+      return;
+    }
+
+    final city = results[0];
+
+    double lat = city['latitude'];
+    double lon = city['longitude'];
+
+    setState(() {
+      searchError = null;
+      suggestions = [];
+      _textController.text = city['name'];
+    });
+
+    await fetchWeather(lat, lon, city: city['name'], region: city['admin1'], country: city['country'],);
   }
 }

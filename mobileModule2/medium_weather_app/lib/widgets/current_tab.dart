@@ -5,16 +5,29 @@ class CurrentTab extends StatelessWidget {
   final Map<String, dynamic>? weatherData;
   final String? city;
   final String? country;
+  final String? searchError;
 
   const CurrentTab({
     super.key,
     required this.weatherData,
     required this.city,
     required this.country,
+    required this.searchError,
   });
 
   @override
   Widget build(BuildContext context) {
+    if (searchError != null) {
+      return Center(
+        child: Text(
+          searchError!,
+          style: const TextStyle(
+            color: Colors.amber,
+            fontSize: 24,
+          ),
+        ),
+      );
+    }
     if (weatherData == null) {
       return const Center(
         child: Text(

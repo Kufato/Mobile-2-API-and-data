@@ -1,21 +1,30 @@
 import 'package:flutter/material.dart';
 import '../utils/weather_codes_utils.dart';
 
-
 class TodayTab extends StatelessWidget {
   final Map<String, dynamic>? weatherData;
   final String? city;
   final String? country;
+  final String? searchError;
 
   const TodayTab({
     super.key,
     required this.weatherData,
     required this.city,
     required this.country,
+    required this.searchError,
   });
 
   @override
   Widget build(BuildContext context) {
+    if (searchError != null) {
+      return Center(
+        child: Text(
+          searchError!,
+          style: const TextStyle(color: Colors.amber, fontSize: 24),
+        ),
+      );
+    }
 
     if (weatherData == null) {
       return const Center(
@@ -30,15 +39,13 @@ class TodayTab extends StatelessWidget {
     final times = List<String>.from(hourly['time']);
     final temps = hourly['temperature_2m'];
     final winds = hourly['windspeed_10m'];
-    final now = DateTime.now();
-    final filteredIndexes = <int>[];
     final codes = hourly['weathercode'];
+    final todayDate = times.first.substring(0, 10);
 
+    final todayIndexes = <int>[];
     for (int i = 0; i < times.length; i++) {
-      final time = DateTime.parse(times[i]);
-
-      if (time.year == now.year && time.month == now.month && time.day == now.day && time.hour >= now.hour) {
-        filteredIndexes.add(i);
+      if (times[i].startsWith(todayDate)) {
+        todayIndexes.add(i);
       }
     }
 
@@ -69,30 +76,31 @@ class TodayTab extends StatelessWidget {
           ),
         ),
         Expanded(
-          child: ListView.builder(
+          child: Padding(
+            padding: const EdgeInsets.only(bottom: 100),
+            child: ListView.builder(
+              itemCount: todayIndexes.length,
+              itemBuilder: (context, index) {
+                final i = todayIndexes[index];
+                final time = DateTime.parse(times[i]);
+                final desc = weatherDescription(codes[i]);
 
-            itemCount: filteredIndexes.length,
-            itemBuilder: (context, index) {
-
-              final i = filteredIndexes[index];
-              final time = DateTime.parse(times[i]);
-              final desc = weatherDescription(codes[i]);
-
-              return ListTile(
-                title: Center(
-                  child: Text(
-                    '${time.hour.toString().padLeft(2, '0')}:00  -  $desc',
-                    style: const TextStyle(color: Colors.white),
+                return ListTile(
+                  title: Center(
+                    child: Text(
+                      '${time.hour.toString().padLeft(2, '0')}:00  -  $desc',
+                      style: const TextStyle(color: Colors.white),
+                    ),
                   ),
-                ),
-                subtitle: Center(
-                  child: Text(
-                    'Temp: ${temps[i]}°C   Wind: ${winds[i]} km/h',
-                    style: const TextStyle(color: Colors.white70),
+                  subtitle: Center(
+                    child: Text(
+                      'Temp: ${temps[i]}°C   Wind: ${winds[i]} km/h',
+                      style: const TextStyle(color: Colors.white70),
+                    ),
                   ),
-                ),
-              );
-            },
+                );
+              },
+            ),
           ),
         ),
       ],
