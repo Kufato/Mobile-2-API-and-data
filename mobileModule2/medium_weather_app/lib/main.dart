@@ -163,18 +163,23 @@ class _WeatherAppState extends State<WeatherApp>
                   city: selectedCity,
                   country: selectedCountry,
                   searchError: searchError,
+                  locationDenied: locationDenied,
                 ),
                 TodayTab(
                   weatherData: weatherData,
                   city: selectedCity,
                   country: selectedCountry,
                   searchError: searchError,
+                  locationDenied: locationDenied,
+
                 ),
                 WeeklyTab(
                   weatherData: weatherData,
                   city: selectedCity,
                   country: selectedCountry,
                   searchError: searchError,
+                  locationDenied: locationDenied,
+
                 ),
               ],
             ),
@@ -255,6 +260,7 @@ class _WeatherAppState extends State<WeatherApp>
       selectedCity = city;
       selectedRegion = region;
       selectedCountry = country;
+      locationDenied = false;
     });
   }
 
@@ -285,6 +291,7 @@ class _WeatherAppState extends State<WeatherApp>
       setState(() {
         searchError = "City not found";
         suggestions = [];
+        locationDenied = false;
       });
       return;
     }
@@ -298,6 +305,7 @@ class _WeatherAppState extends State<WeatherApp>
       searchError = null;
       suggestions = [];
       _textController.text = city['name'];
+      locationDenied = false;
     });
 
     await fetchWeather(lat, lon, city: city['name'], region: city['admin1'], country: city['country'],);

@@ -6,6 +6,8 @@ class TodayTab extends StatelessWidget {
   final String? city;
   final String? country;
   final String? searchError;
+  final bool? locationDenied;
+
 
   const TodayTab({
     super.key,
@@ -13,6 +15,7 @@ class TodayTab extends StatelessWidget {
     required this.city,
     required this.country,
     required this.searchError,
+    required this.locationDenied,
   });
 
   @override
@@ -22,6 +25,18 @@ class TodayTab extends StatelessWidget {
         child: Text(
           searchError!,
           style: const TextStyle(color: Colors.amber, fontSize: 24),
+        ),
+      );
+    }
+
+    if (locationDenied == true) {
+      return const Center(
+        child: Text(
+          'The geolocation service is denied',
+          style: TextStyle(
+            color: Colors.amber,
+            fontSize: 24,
+          ),
         ),
       );
     }

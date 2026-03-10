@@ -6,6 +6,7 @@ class CurrentTab extends StatelessWidget {
   final String? city;
   final String? country;
   final String? searchError;
+  final bool? locationDenied;
 
   const CurrentTab({
     super.key,
@@ -13,6 +14,7 @@ class CurrentTab extends StatelessWidget {
     required this.city,
     required this.country,
     required this.searchError,
+    required this.locationDenied,
   });
 
   @override
@@ -20,6 +22,7 @@ class CurrentTab extends StatelessWidget {
     if (searchError != null) {
       return Center(
         child: Text(
+          // 'oui',
           searchError!,
           style: const TextStyle(
             color: Colors.amber,
@@ -28,6 +31,19 @@ class CurrentTab extends StatelessWidget {
         ),
       );
     }
+
+    if (locationDenied == true) {
+      return const Center(
+        child: Text(
+          'The geolocation service is denied',
+          style: TextStyle(
+            color: Colors.amber,
+            fontSize: 24,
+          ),
+        ),
+      );
+    }
+
     if (weatherData == null) {
       return const Center(
         child: Text(
@@ -42,7 +58,7 @@ class CurrentTab extends StatelessWidget {
 
     return Center(
       child: Column(
-        mainAxisSize: MainAxisSize.min, // important pour éviter de prendre toute la hauteur
+        mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
           Padding(
